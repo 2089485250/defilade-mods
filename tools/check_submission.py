@@ -6,6 +6,10 @@
 
 CI 里由 .github/workflows/pr-check.yml 调用，校验失败直接挡掉 PR。
 只读文件，不改任何东西。
+
+体积规则：
+    > 5 MB 不再报错，改为提示“这个包会自动走 Release 分发”；
+    > 2 GB（GitHub Release 单文件上限）才报错，需要手工分卷。
 """
 
 import json
@@ -40,7 +44,8 @@ WARN = [
     ("user://", "写用户目录"),
 ]
 
-MAX_BYTES = 5 * 1024 * 1024
+SOFT_BYTES = 5 * 1024 * 1024
+HARD_BYTES = 2 * 1024 * 1024 * 1024
 MAX_FILES = 2000
 REQUIRED = ["id", "name", "version", "author", "summary"]
 
@@ -130,8 +135,10 @@ def check_files(mod_dir, rep):
 
     if count > MAX_FILES:
         rep.error(mod_dir.as_posix(), "文件数 %d 超过上限 %d" % (count, MAX_FILES))
-    if total > MAX_BYTES:
-        rep.error(mod_dir.as_posix(), "体积 %.1f MB 超过 5 MB 上限，大包要走 Release" % (total / 1048576.0))
+    if total > HARD_BYTES:
+        rep.error(mod_dir.as_posix(), "体积 %.2f GB 超过 Release 单文件 2 GB 上限，需要手工分卷" % (total / 1073741824.0))
+    elif total > SOFT_BYTES:
+        rep.warn(mod_dir.as_posix(), "体积 %.1f MB 超过 5 MB，打包后会自动改走 GitHub Release 分发（不影响合并）" % (total / 1048576.0))
     rep.ok("%s 共 %d 个文件，%.1f KB" % (mod_dir.name, count, total / 1024.0))
 
 
