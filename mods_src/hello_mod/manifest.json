@@ -1,7 +1,7 @@
 {
 	"id": "hello_mod",
 	"name": "Hello 模组",
-	"version": "1.2.0",
+	"version": "18.2.0",
 	"author": "沐秋",
 	"summary": "最小示例：加载时打印一行日志，用来验证订阅、下载、校验、安装、加载整条链路。",
 	"game_version": ">=0.1.0",
