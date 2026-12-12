@@ -1,0 +1,80 @@
+name: 投稿一个模组
+description: 登记模组信息；随后按 CONTRIBUTING.md 提 PR 放源码，两个都要。
+title: "[投稿] "
+labels: ["submission"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这个表单是**登记**，不是上传。真正的包要从 PR 进来：
+        把 `mods_src/<你的 id>/` 提一个 PR 到 `registry` 分支，CI 会自动校验，合并后自动打包、算哈希、进索引。
+
+        细节看仓库根的 `CONTRIBUTING.md`。不需要实名，GitHub 账号就是身份。
+
+  - type: input
+    id: mod_id
+    attributes:
+      label: 模组 id
+      description: 小写字母开头，只能小写字母/数字/下划线，2~40 位；要和 PR 里的目录名一致
+      placeholder: my_mod
+    validations:
+      required: true
+
+  - type: input
+    id: mod_name
+    attributes:
+      label: 显示名称
+      placeholder: 我的第一个模组
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: 起始版本
+      description: 三段式，例如 1.0.0
+      placeholder: 1.0.0
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: 一句话说明
+      description: 会显示在发现页；超过 60 字会被截断
+      placeholder: 给步兵加一个望远镜，按 B 键开镜。
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: 它做了什么
+      description: 改了哪些脚本/资源，会不会和别的模组冲突
+    validations:
+      required: true
+
+  - type: input
+    id: tags
+    attributes:
+      label: 标签
+      description: 逗号分隔，最多 3 个，例如：兵器, 界面, 音效
+      placeholder: 兵器, 界面
+
+  - type: input
+    id: depends
+    attributes:
+      label: 前置模组
+      description: 有就填 id，逗号分隔；没有留空
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认
+      options:
+        - label: 我确认这个模组以完整权限运行，并接受审核可能要求改代码
+          required: true
+        - label: 我确认没有用 OS.execute / OS.create_process / OS.shell_open 这类起外部进程的接口
+          required: true
+        - label: 我确认代码是我写的或我有权分发
+          required: true
