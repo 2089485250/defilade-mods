@@ -1,6 +1,6 @@
 {
 	"schema": 1,
-	"updated": "2026-12-12T00:00:00Z",
+	"updated": "2026-12-12T03:00:00Z",
 	"game_channel": "demo-0.1.212",
 	"mods": [
 		{
@@ -13,14 +13,14 @@
 			"versions": [
 				{
 					"v": "1.0.0",
-					"url": "https://raw.githubusercontent.com/2089485250/defilade-mods/registry/packs/hello_mod-1.0.0.zip.b64",
+					"url": "https://api.github.com/repos/2089485250/defilade-mods/contents/packs/hello_mod-1.0.0.zip.b64?ref=registry",
 					"encoding": "base64",
 					"size": 519,
 					"sha256": "57bae2109730502512d92f86cb5e1e9bdd10cf7994ae18f8357c7dd43e91fd51"
 				},
 				{
 					"v": "1.1.0",
-					"url": "https://raw.githubusercontent.com/2089485250/defilade-mods/registry/packs/hello_mod-1.1.0.zip.b64",
+					"url": "https://api.github.com/repos/2089485250/defilade-mods/contents/packs/hello_mod-1.1.0.zip.b64?ref=registry",
 					"encoding": "base64",
 					"size": 476,
 					"sha256": "dac42a0da29aa819ac64f0a423a74313ce9b62a19bd1226fa3dfb1d05ae147e0"
