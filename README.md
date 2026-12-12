@@ -10,8 +10,15 @@ Defilade 的模组订阅索引。客户端（游戏内 Mod Hub）从这里拉 `i
 | `packs/*.zip` | 模组包（CI 打包，二进制直出，支持普通下载与 Range 续传） |
 | `packs/*.zip.b64` | 早期内联小包，索引条目带 `"encoding": "base64"`，客户端解两层再验哈希 |
 | `mods_src/<id>/` | 模组源码，改这里触发 CI 打包 |
-| `tools/build_index.py` | 打包与索引生成脚本（确定性打包，同源码永远同哈希） |
-| `.github/workflows/mods.yml` | CI：`mods_src/**` 有改动 → 打包 → 重写 `index.json` → 提交 → 刷新 jsDelivr 缓存 |
+| `blocklist.json` | 被下架的模组（id / 原因 / 时间），构建时自动从索引剔除 |
+| `tools/build_index.py` | 打包与索引生成（确定性打包，同源码永远同哈希） |
+| `tools/check_submission.py` | 投稿校验（PR 阶段跑） |
+| `tools/takedown.py` | 下架 / 解封 |
+| `tools/handle_report.py` | 解析举报 Issue |
+| `.github/workflows/mods.yml` | 打包发布：`mods_src/**` 有改动 → 打包 → 重写索引 → 提交 → 刷缓存 |
+| `.github/workflows/pr-check.yml` | 投稿校验（PR） |
+| `.github/workflows/report-check.yml` | 举报自动核对与回复 |
+| `.github/workflows/takedown.yml` | 手动一键下架 / 解封 |
 
 ## 发一个新版本
 
@@ -35,6 +42,11 @@ zip 根目录直接放 `manifest.json`、`main.gd` 等，不要套一层 `<id>/`
 | 文件 | 包内 `filelist.json` | 不一致即 `E_HASH:文件名` 拒装 |
 
 不做签名：Godot 4.7 的 `CryptoKey` 只吃私钥 PEM，公钥验签走不通，完整性靠 sha256 三层。
+
+## 投稿与举报
+
+- 投稿：Issue「投稿一个模组」登记 + PR 放 `mods_src/<id>/`，细节见 `CONTRIBUTING.md`。
+- 举报：Issue「举报模组」，机器人自动核对并回复；确认违规后由 `takedown` 工作流下架。
 
 ## 换个源
 
