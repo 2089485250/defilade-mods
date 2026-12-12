@@ -16,6 +16,10 @@
     （实测即便回源新了，部分节点仍然要等缓存过期）。把内容前 8 位 sha 拼进文件名，
     内容一变路径就变，新路径没有旧缓存，彻底绕开这个问题。旧的同版本文件会被清掉。
 
+为什么 url 用 @refs/heads/registry：
+    实测 @registry 会被 jsDelivr 当成“版本号/tag”解析，三个节点都还停在十几个小时前
+    那份带 raw.githubusercontent 旧 url 的老索引，永远不更新。显式写成 refs/heads 才可靠。
+
 分发阈值：
     单包 ≤ MODHUB_JS_MAX（默认 20 MB）走 packs/ + jsDelivr；
     超过就落到 dist/，索引里的 url 直接指向 Release asset。
@@ -54,7 +58,7 @@ INDEX = ROOT / "index.json"
 BLOCK = ROOT / "blocklist.json"
 RELEASE_ASSETS = ROOT / "release_assets.json"
 REPO = os.environ.get("GITHUB_REPOSITORY", "2089485250/defilade-mods")
-CDN = "https://fastly.jsdelivr.net/gh/" + REPO + "@registry/packs/"
+CDN = "https://fastly.jsdelivr.net/gh/" + REPO + "@refs/heads/registry/packs/"
 RELEASE_BASE = "https://github.com/" + REPO + "/releases/download/"
 DEFAULT_CHANNEL = os.environ.get("MODHUB_CHANNEL", "demo-0.1.212")
 FIXED_TIME = (2020, 1, 1, 0, 0, 0)
