@@ -1,0 +1,41 @@
+name: pr-check
+
+on:
+  pull_request:
+    branches: [registry]
+    paths:
+      - "mods_src/**"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 取校验脚本（用主分支的，避免被 PR 改掉）
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+
+      - name: 取投稿内容
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 校验 mods_src
+        run: python base/tools/check_submission.py head/mods_src
+
+      - name: 试打包（只验证能打出包，不提交）
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/head/tools"
+          cp "$GITHUB_WORKSPACE/base/tools/build_index.py" "$GITHUB_WORKSPACE/head/tools/build_index.py"
+          cd "$GITHUB_WORKSPACE/head"
+          python tools/build_index.py
+          ls -la packs

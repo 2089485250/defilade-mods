@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 投稿指南 / 怎么提 PR
+    url: https://github.com/2089485250/defilade-mods/blob/registry/CONTRIBUTING.md
+    about: 投稿走 PR，把 mods_src/<id>/ 放进去，CI 会自动校验。
+  - name: 模组有 bug 或想下架
+    url: https://github.com/2089485250/defilade-mods/issues/new?labels=report
+    about: 举报或下架请求请在这里开，附模组 id 和复现步骤。
