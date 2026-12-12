@@ -1,0 +1,59 @@
+name: 举报模组
+description: 举报某个模组有恶意行为、冒名或违反规则。自动核对后会通知处理结果。
+title: "[举报] "
+labels: ["report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交后机器人会立刻核对这个模组在不在索引里，并回一条处理意见。
+        请只填事实：模组 id、发生了什么、怎么复现。恶意举报会被记录。
+
+  - type: input
+    id: mod_id
+    attributes:
+      label: 模组 id
+      description: 发现页详情里能看到，例如 hello_mod
+      placeholder: hello_mod
+    validations:
+      required: true
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 问题类型
+      options:
+        - 恶意代码（偷文件、起进程、偷偷联网）
+        - 冒名 / 盗用别人的作品
+        - 装上就崩 / 严重 bug
+        - 内容违规
+        - 其他
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 问题说明与复现步骤
+      description: 说清什么时候、做了什么、看到什么。有日志或截图链接更好。少于 8 个字会被要求补充。
+      placeholder: |
+        装了这个模组后，游戏启动目录里多了一个 exe；
+        每次开游戏都会往 xxx 发请求。
+    validations:
+      required: true
+
+  - type: input
+    id: evidence
+    attributes:
+      label: 证据链接（可选）
+      description: 截图、日志、代码片段的链接
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认
+      options:
+        - label: 我填的内容属实，愿意配合补充信息
+          required: true
+        - label: 我理解恶意举报会被记录
+          required: true
