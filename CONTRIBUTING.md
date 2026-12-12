@@ -37,6 +37,43 @@ PR 目标分支是 `registry`。目录名必须等于 `manifest.json` 里的 `id
 
 **包内不要套一层 `<id>/` 目录**，`mods_src/my_mod/` 下的东西直接就是 zip 根目录。`.uid` 之类的编辑器副产物不用提交，CI 会跳过。
 
+### 多文件模组
+
+模组脚本是运行时从文本编译的，不在 `res://` 里，所以 **`preload("util.gd")` 一定失败**。用注入的 `api` 拿兄弟文件：
+
+```gdscript
+extends Node
+
+var api = null          # 必须声明这个属性，loader 才会注入
+
+func _ready() -> void:
+	var util = api.instance("util.gd")          # 编译 + new，同一文件只编一次
+	var text: String = api.read_text("data/names.txt")
+	var raw: PackedByteArray = api.read_bytes("data/blob.bin")
+	var tex: ImageTexture = api.texture("icon.png")
+	var p: String = api.path("data")            # 模组目录下的真实路径
+	api.note("loaded")
+```
+
+| 方法 | 作用 |
+| --- | --- |
+| `api.instance(rel)` | 编译兄弟脚本并 `new()`，返回实例（失败返回 `null`） |
+| `api.script(rel)` | 只要 `GDScript`，自己 `new()`；同一路径带缓存 |
+| `api.read_text(rel)` | 读文本，读不到返回空串 |
+| `api.read_bytes(rel)` | 读二进制 |
+| `api.image(rel)` / `api.texture(rel)` | 读贴图（`Image` / `ImageTexture`） |
+| `api.path(rel)` | 模组目录下的路径，给需要真路径的 API 用 |
+| `api.exists(rel)` | 文件在不在 |
+| `api.note(msg)` | 写进 `user://modhub/logs/modhub.log`，带模组 id 前缀 |
+
+三条硬规则：
+
+1. **`api` 必须在脚本里声明**（`var api = null`）。没声明的模组不会报错，但也拿不到 api；实在要用可以 `get_meta("mod_api")`。
+2. **路径不能向上跑**。`..`、绝对路径、带盘符的一律返回空串，只能读自己目录里的东西。
+3. **返回值是动态类型，用 `:=` 推断会报错**。写 `var text: String = api.read_text(...)`，不要写 `var text := ...`。
+
+脚本值要在 `_ready()` 之后用：loader 在 `new()` 之后、加进场景树之前注入 `api`，所以 `_init()` 里拿不到。
+
 ## 3. CI 会检查什么
 
 PR 一开，`.github/workflows/pr-check.yml` 就跑 `tools/check_submission.py`：
@@ -88,7 +125,7 @@ CI 自动做的事：打包成 `packs/<id>-<version>.zip`（固定时间戳，�
 2. 把该模组从 `index.json` 里剔除；
 3. 提交并刷新 CDN。
 
-下架后新玩家看不到、也装不上；**已经装在机器上的不动**，客户端会显示为本地模组，玩家自己卸载。要恢复就再跑一次 takedown 并勾上「解封」。
+下架后新玩家看不到、也装不上；**已经装在机器上的不动**，客户端会显示为已下架，玩家自己卸载。要恢复就再跑一次 takedown 并勾上「解封」。
 
 ## 8. 会被下架的情况
 
