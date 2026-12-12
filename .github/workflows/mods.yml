@@ -1,0 +1,77 @@
+name: build-mods
+
+# 这份只为了让 Actions 页出现「Run workflow」按钮。
+# GitHub 的手动触发按钮只认默认分支上的 workflow 文件；
+# 真正的 push 触发跑的是 registry 分支里的同路径文件。
+# 两者步骤保持一致，实际工作都 checkout registry 再干。
+
+on:
+  workflow_dispatch:
+    inputs:
+      js_max:
+        description: "临时覆盖 jsDelivr 单包阈值（字节）；留空用默认 20 MB"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-mods
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: registry
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build packs and index
+        env:
+          MODHUB_CHANNEL: demo-0.1.212
+          MODHUB_JS_MAX: ${{ inputs.js_max }}
+        run: python tools/build_index.py
+
+      - name: Upload big packs to Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ ! -s release_assets.json ]; then
+            echo "no release manifest"
+            exit 0
+          fi
+          count=$(python -c "import json;print(len(json.load(open('release_assets.json'))))")
+          if [ "$count" = "0" ]; then
+            echo "no big pack this time"
+            exit 0
+          fi
+          python -c "import json;[print(a['tag'], a['path'], a['name']) for a in json.load(open('release_assets.json'))]" > /tmp/assets.txt
+          while read -r tag path name; do
+            if ! gh release view "$tag" >/dev/null 2>&1; then
+              gh release create "$tag" --title "$tag" --notes "模组包：$name（超过 jsDelivr 单文件上限，走 Release 分发）" --latest=false
+            fi
+            gh release upload "$tag" "$path" --clobber
+            echo "uploaded $name -> $tag"
+          done < /tmp/assets.txt
+
+      - name: Commit
+        run: |
+          git config user.name "modhub-bot"
+          git config user.email "modhub-bot@users.noreply.github.com"
+          git add packs index.json
+          if git diff --cached --quiet; then
+            echo "no change"
+            exit 0
+          fi
+          git commit -m "ci: rebuild packs and index"
+          git push
+
+      - name: Purge jsDelivr cache
+        run: |
+          curl -sSf "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@registry/index.json" > /dev/null || echo "purge skipped"
