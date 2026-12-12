@@ -9,6 +9,9 @@
     packs/<mod_id>-<version>.zip      确定性打包（固定时间戳、固定顺序），同一份源码永远同一个哈希
     index.json                        合并历史版本后重写；latest 取版本号最大的那个
 
+黑名单：
+    blocklist.json 里的 id 会被跳过打包，并从 index.json 中剔除（已装玩家不受影响）。
+
 只用标准库，CI 上直接 `python tools/build_index.py`。
 """
 
@@ -18,12 +21,14 @@ import os
 import re
 import sys
 import zipfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "mods_src"
 PACKS = ROOT / "packs"
 INDEX = ROOT / "index.json"
+BLOCK = ROOT / "blocklist.json"
 REPO = os.environ.get("GITHUB_REPOSITORY", "2089485250/defilade-mods")
 CDN = "https://fastly.jsdelivr.net/gh/" + REPO + "@registry/packs/"
 DEFAULT_CHANNEL = os.environ.get("MODHUB_CHANNEL", "demo-0.1.212")
@@ -42,6 +47,21 @@ def sha256_bytes(data):
 def ver_key(ver):
     nums = [int(x) for x in re.findall(r"\d+", str(ver))]
     return nums or [0]
+
+
+def load_blocked():
+    if not BLOCK.is_file():
+        return {}
+    try:
+        data = json.loads(BLOCK.read_text(encoding="utf-8"))
+        out = {}
+        for e in data.get("blocked", []):
+            if isinstance(e, dict) and e.get("id"):
+                out[str(e["id"])] = str(e.get("reason", ""))
+        return out
+    except Exception as exc:
+        log("[warn] blocklist.json 读不了：%s" % exc)
+        return {}
 
 
 def read_manifest(mod_dir):
@@ -63,7 +83,7 @@ def source_files(mod_dir):
         if f.suffix in SKIP_SUFFIX:
             continue
         rel = f.relative_to(mod_dir).as_posix()
-        if rel.startswith("."):
+        if any(part.startswith(".") for part in rel.split("/")):
             continue
         out.append((rel, f))
     return out
@@ -105,61 +125,69 @@ def load_index():
 
 
 def main():
-    if not SRC.is_dir():
-        log("没有 mods_src/ 目录，跳过")
-        return 0
-
+    blocked = load_blocked()
     index = load_index()
     by_id = {str(m.get("id", "")): m for m in index["mods"] if isinstance(m, dict)}
     changed = False
 
-    for mod_dir in sorted(p for p in SRC.iterdir() if p.is_dir()):
-        man = read_manifest(mod_dir)
-        if man is None:
-            continue
-        mod_id = str(man.get("id") or mod_dir.name).strip()
-        ver = str(man.get("version", "")).strip()
-        if mod_id != mod_dir.name:
-            log("[warn] %s 的 manifest.id=%s 与目录名不一致，按 manifest 走" % (mod_dir.name, mod_id))
-        if not mod_id or not ver:
-            log("[warn] %s 缺 id 或 version，跳过" % mod_dir)
-            continue
+    if SRC.is_dir():
+        for mod_dir in sorted(p for p in SRC.iterdir() if p.is_dir()):
+            man = read_manifest(mod_dir)
+            if man is None:
+                continue
+            mod_id = str(man.get("id") or mod_dir.name).strip()
+            ver = str(man.get("version", "")).strip()
+            if mod_id != mod_dir.name:
+                log("[warn] %s 的 manifest.id=%s 与目录名不一致，按 manifest 走" % (mod_dir.name, mod_id))
+            if not mod_id or not ver:
+                log("[warn] %s 缺 id 或 version，跳过" % mod_dir)
+                continue
+            if mod_id in blocked:
+                log("[skip] %s 在 blocklist 里（%s），不打包" % (mod_id, blocked[mod_id] or "无理由"))
+                continue
 
-        files = source_files(mod_dir)
-        if not files:
-            log("[warn] %s 没有可打包的文件，跳过" % mod_dir)
-            continue
+            files = source_files(mod_dir)
+            if not files:
+                log("[warn] %s 没有可打包的文件，跳过" % mod_dir)
+                continue
 
-        zip_path, n = build_pack(mod_id, ver, files)
-        digest = sha256_bytes(zip_path.read_bytes())
-        size = zip_path.stat().st_size
+            zip_path, n = build_pack(mod_id, ver, files)
+            digest = sha256_bytes(zip_path.read_bytes())
+            size = zip_path.stat().st_size
 
-        entry = by_id.get(mod_id)
-        if entry is None:
-            entry = {"id": mod_id, "versions": []}
-            by_id[mod_id] = entry
-            index["mods"].append(entry)
+            entry = by_id.get(mod_id)
+            if entry is None:
+                entry = {"id": mod_id, "versions": []}
+                by_id[mod_id] = entry
+                index["mods"].append(entry)
 
-        entry["name"] = str(man.get("name") or mod_id)
-        entry["author"] = str(man.get("author") or "")
-        entry["summary"] = str(man.get("summary") or "")
-        entry["tags"] = [str(t) for t in (man.get("tags") or [])]
-        if man.get("depends"):
-            entry["depends"] = man["depends"]
+            entry["name"] = str(man.get("name") or mod_id)
+            entry["author"] = str(man.get("author") or "")
+            entry["summary"] = str(man.get("summary") or "")
+            entry["tags"] = [str(t) for t in (man.get("tags") or [])]
+            if man.get("depends"):
+                entry["depends"] = man["depends"]
 
-        versions = [v for v in entry.get("versions", []) if isinstance(v, dict)]
-        versions = [v for v in versions if str(v.get("v", "")) != ver]
-        versions.append({
-            "v": ver,
-            "url": CDN + zip_path.name,
-            "size": size,
-            "sha256": digest,
-        })
-        versions.sort(key=lambda v: ver_key(v.get("v", "0")))
-        entry["versions"] = versions
-        entry["latest"] = str(versions[-1]["v"])
+            versions = [v for v in entry.get("versions", []) if isinstance(v, dict)]
+            versions = [v for v in versions if str(v.get("v", "")) != ver]
+            versions.append({
+                "v": ver,
+                "url": CDN + zip_path.name,
+                "size": size,
+                "sha256": digest,
+            })
+            versions.sort(key=lambda v: ver_key(v.get("v", "0")))
+            entry["versions"] = versions
+            entry["latest"] = str(versions[-1]["v"])
 
-        log("[pack] %s %s -> %s (%d files, %d B, %s)" % (mod_id, ver, zip_path.name, n, size, digest[:12]))
+            log("[pack] %s %s -> %s (%d files, %d B, %s)" % (mod_id, ver, zip_path.name, n, size, digest[:12]))
+            changed = True
+
+    before = len(index["mods"])
+    index["mods"] = [m for m in index["mods"] if str(m.get("id", "")) not in blocked]
+    removed = before - len(index["mods"])
+    if removed:
+        log("[block] 从索引里剔除 %d 个被下架的模组" % removed)
         changed = True
 
     if not changed:
@@ -169,7 +197,6 @@ def main():
     index["schema"] = 1
     if DEFAULT_CHANNEL:
         index["game_channel"] = DEFAULT_CHANNEL
-    from datetime import datetime, timezone
     index["updated"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     index["mods"].sort(key=lambda m: str(m.get("id", "")))
 
