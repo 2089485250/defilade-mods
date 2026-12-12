@@ -1,6 +1,6 @@
 {
 	"schema": 1,
-	"updated": "2026-12-12T16:19:49Z",
+	"updated": "2026-12-12T16:31:57Z",
 	"game_channel": "demo-0.1.212",
 	"mods": [
 		{
@@ -22,7 +22,7 @@
 				},
 				{
 					"v": "18.2.0",
-					"url": "https://fastly.jsdelivr.net/gh/2089485250/defilade-mods@registry/packs/hello_mod-18.2.0.zip",
+					"url": "https://fastly.jsdelivr.net/gh/2089485250/defilade-mods@registry/packs/hello_mod-18.2.0-9a729f4f.zip",
 					"size": 789,
 					"sha256": "9a729f4f02b363b3b47f761c333e82397b08712df2dc47224988276e4b90d5b6"
 				}
