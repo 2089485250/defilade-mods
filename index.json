@@ -1,6 +1,6 @@
 {
 	"schema": 1,
-	"updated": "2026-12-12T15:58:34Z",
+	"updated": "2026-12-12T16:18:22Z",
 	"game_channel": "demo-0.1.212",
 	"mods": [
 		{
@@ -15,20 +15,6 @@
 			"latest": "18.2.0",
 			"versions": [
 				{
-					"v": "1.0.0",
-					"url": "https://fastly.jsdelivr.net/gh/2089485250/defilade-mods@registry/packs/hello_mod-1.0.0.zip.b64",
-					"encoding": "base64",
-					"size": 519,
-					"sha256": "57bae2109730502512d92f86cb5e1e9bdd10cf7994ae18f8357c7dd43e91fd51"
-				},
-				{
-					"v": "1.1.0",
-					"url": "https://fastly.jsdelivr.net/gh/2089485250/defilade-mods@registry/packs/hello_mod-1.1.0.zip.b64",
-					"encoding": "base64",
-					"size": 476,
-					"sha256": "dac42a0da29aa819ac64f0a423a74313ce9b62a19bd1226fa3dfb1d05ae147e0"
-				},
-				{
 					"v": "1.2.0",
 					"url": "https://fastly.jsdelivr.net/gh/2089485250/defilade-mods@registry/packs/hello_mod-1.2.0.zip",
 					"size": 787,
@@ -37,8 +23,8 @@
 				{
 					"v": "18.2.0",
 					"url": "https://fastly.jsdelivr.net/gh/2089485250/defilade-mods@registry/packs/hello_mod-18.2.0.zip",
-					"size": 1069,
-					"sha256": "a6a436b120baa7c3dfaf1b7e3de47c1811e8bc946cc38950f345264e7130cb86"
+					"size": 789,
+					"sha256": "9a729f4f02b363b3b47f761c333e82397b08712df2dc47224988276e4b90d5b6"
 				}
 			]
 		}
