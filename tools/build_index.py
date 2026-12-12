@@ -6,10 +6,15 @@
     mods_src/<mod_id>/**              原样打进 zip 根目录（不含 .uid 之类的编辑器副产物）
 
 产物：
-    packs/<mod_id>-<version>.zip      小包，进 git，走 jsDelivr
-    dist/<mod_id>-<version>.zip       大包，不进 git，由 CI 传到 GitHub Release
-    index.json                        合并历史版本后重写；latest 取版本号最大的那个
-    release_assets.json               本次需要上传 Release 的包清单（CI 读它）
+    packs/<mod_id>-<version>-<sha8>.zip   小包，进 git，走 jsDelivr
+    dist/<mod_id>-<version>.zip           大包，不进 git，由 CI 传到 GitHub Release
+    index.json                            合并历史版本后重写；latest 取版本号最大的那个
+    release_assets.json                   本次需要上传 Release 的包清单（CI 读它）
+
+为什么要带 sha8：
+    jsDelivr 的边缘缓存是按路径缓存的，同一版本号改了内容，路径不变就会一直发旧包
+    （实测即便回源新了，部分节点仍然要等缓存过期）。把内容前 8 位 sha 拼进文件名，
+    内容一变路径就变，新路径没有旧缓存，彻底绕开这个问题。旧的同版本文件会被清掉。
 
 分发阈值：
     单包 ≤ MODHUB_JS_MAX（默认 20 MB）走 packs/ + jsDelivr；
@@ -128,8 +133,22 @@ def source_files(mod_dir):
     return out
 
 
+def clean_packs_version(mod_id, version, keep=""):
+    """清掉同一个版本下的旧包文件（无指纹名、.b64、旧指纹）。"""
+    if not PACKS.is_dir():
+        return
+    plain = "%s-%s." % (mod_id, version)
+    fp = "%s-%s-" % (mod_id, version)
+    for f in sorted(PACKS.iterdir()):
+        if not f.is_file() or f.name == keep:
+            continue
+        if f.name.startswith(plain) or f.name.startswith(fp):
+            f.unlink()
+            log("[clean] 移除同版本的旧包 %s" % f.name)
+
+
 def build_pack(mod_id, version, files):
-    """返回 (路径, 文件数, 是否大包)。大包落在 dist/，小包搬回 packs/。"""
+    """返回 (路径, 文件数, 是否大包, sha256)。大包落在 dist/，小包搬回 packs/。"""
     # 双保险：目录里混进来的 filelist.json 不该进包，否则 zip 里会有两个同名条目。
     files = [(rel, path) for rel, path in files
              if rel not in SKIP_NAMES and path.name not in SKIP_NAMES]
@@ -154,13 +173,17 @@ def build_pack(mod_id, version, files):
         z.writestr(info, json.dumps(listing, ensure_ascii=False, indent=2, sort_keys=True))
     tmp.replace(out)
 
+    digest = sha256_bytes(out.read_bytes())
     size = out.stat().st_size
     if size <= JS_MAX:
         PACKS.mkdir(parents=True, exist_ok=True)
-        final = PACKS / name
+        # 文件名带内容指纹，内容变了路径就变，jsDelivr 不会给旧包
+        final = PACKS / ("%s-%s-%s.zip" % (mod_id, version, digest[:8]))
         out.replace(final)
-        return final, len(files) + 1, False
-    return out, len(files) + 1, True
+        clean_packs_version(mod_id, version, keep=final.name)
+        return final, len(files) + 1, False, digest
+    clean_packs_version(mod_id, version)
+    return out, len(files) + 1, True, digest
 
 
 def load_index():
@@ -173,6 +196,18 @@ def load_index():
         except Exception as exc:
             log("[warn] 现有 index.json 读不了，重建：%s" % exc)
     return {"schema": 1, "updated": "", "game_channel": DEFAULT_CHANNEL, "mods": []}
+
+
+def pack_exists(url):
+    """索引里的 url 到底还指得到文件吗（按 url 里的文件名查，兼容历史命名）。"""
+    if not url:
+        return False
+    if "releases/download/" in url:
+        return True  # Release 资产不在仓库里，不当死链看
+    name = url.split("?")[0].rsplit("/", 1)[-1]
+    if not name:
+        return False
+    return (PACKS / name).is_file()
 
 
 def prune_dead(index):
@@ -190,16 +225,10 @@ def prune_dead(index):
             continue
         alive = []
         for v in versions:
-            ver = str(v.get("v", ""))
-            url = str(v.get("url", ""))
-            name = "%s-%s.zip" % (mid, ver)
-            if "releases/download/" in url:
-                alive.append(v)  # Release 资产不在仓库里，不当死链看
-                continue
-            if (PACKS / name).is_file() or (PACKS / (name + ".b64")).is_file():
+            if pack_exists(str(v.get("url", ""))):
                 alive.append(v)
             else:
-                log("[prune] %s %s 的包已不在 packs/，从索引删除该版本" % (mid, ver))
+                log("[prune] %s %s 的包已不在 packs/，从索引删除该版本" % (mid, str(v.get("v", ""))))
                 touched = True
         if not alive:
             log("[prune] %s 已无可用版本，整条从索引移除" % mid)
@@ -241,17 +270,11 @@ def main():
                 log("[warn] %s 没有可打包的文件，跳过" % mod_dir)
                 continue
 
-            zip_path, n, big = build_pack(mod_id, ver, files)
-            digest = sha256_bytes(zip_path.read_bytes())
+            zip_path, n, big, digest = build_pack(mod_id, ver, files)
             size = zip_path.stat().st_size
             tag = "mod-%s-%s" % (mod_id, ver)
 
             if big:
-                # 之前是小包的话，packs 里的同名副本要清掉，避免两份不一致
-                stale = PACKS / zip_path.name
-                if stale.is_file():
-                    stale.unlink()
-                    log("[clean] 移除 packs 里的同名旧包 %s" % stale.name)
                 url = RELEASE_BASE + tag + "/" + zip_path.name
                 assets.append({"id": mod_id, "v": ver, "tag": tag, "name": zip_path.name, "path": "dist/" + zip_path.name})
                 log("[big] %s %s -> %s，走 Release（%.1f MB）" % (mod_id, ver, tag, size / 1048576.0))
