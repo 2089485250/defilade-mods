@@ -6,7 +6,7 @@
 
 zip 的要求很宽松：
     - 里面有没有 manifest.json 都行；有就用它的 id/version/name/summary/tags
-    - 没有就按文件名 `<id>-<版本>.zip` 推断（例如 hello_mod-1.2.0.zip）
+    - 没有就按文件名 `<id>-<版本>.zip` 推断，并补一份最小 manifest
     - zip 外面多套了一层同名文件夹会自动剥掉
     - 同一个 id 再上传视为整包替换（旧文件会被清掉，避免上一版残留）
 
@@ -131,6 +131,7 @@ def ingest_one(zpath, blocked):
     dest.mkdir(parents=True, exist_ok=True)
 
     wrote = 0
+    gd_files = []
     for name in names:
         if not name.startswith(prefix):
             continue
@@ -142,19 +143,33 @@ def ingest_one(zpath, blocked):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(zf.read(name))
         wrote += 1
+        if rel.endswith(".gd"):
+            gd_files.append(rel)
     zf.close()
 
-    # 没 manifest 就照文件名补一份，保证 mods_src 里的结构和手工放的一致
+    # 没 manifest 就照文件名补一份，保证 mods_src 里的结构和手工放的一致。
+    # entry 取 main.gd，没有就取第一个脚本；api_level 按当前支持的 1 写。
     if man is None:
-        (dest / "manifest.json").write_text(json.dumps({
+        entry = ""
+        if "main.gd" in gd_files:
+            entry = "main.gd"
+        elif gd_files:
+            entry = sorted(gd_files)[0]
+        data = {
             "id": mod_id,
             "name": mod_id,
             "version": ver,
             "author": "",
             "summary": "",
+            "api_level": 1,
             "tags": [],
-        }, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8")
+        }
+        if entry:
+            data["entry"] = entry
+        (dest / "manifest.json").write_text(
+            json.dumps(data, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8")
         wrote += 1
+        log("[note] %s 没带 manifest.json，已按文件名补一份（author/summary 为空，之后可编辑）" % mod_id)
 
     zpath.unlink()
     log("[upload] %s -> mods_src/%s（%d 个文件，版本 %s）" % (zpath.name, mod_id, wrote, ver))

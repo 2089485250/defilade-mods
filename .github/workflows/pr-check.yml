@@ -5,6 +5,7 @@ on:
     branches: [registry]
     paths:
       - "mods_src/**"
+      - "upload/**"
 
 permissions:
   contents: read
@@ -13,7 +14,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: 取校验脚本（用主分支的，避免被 PR 改掉）
+      - name: 取校验脚本（用 PR 基线，避免被 PR 改掉）
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.base.sha }}
@@ -22,6 +23,7 @@ jobs:
       - name: 取投稿内容
         uses: actions/checkout@v4
         with:
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
           ref: ${{ github.event.pull_request.head.sha }}
           path: head
 
@@ -29,8 +31,24 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: 解包 upload/*.zip
+        run: |
+          cd "$GITHUB_WORKSPACE/head"
+          if compgen -G "upload/*.zip" > /dev/null; then
+            echo "MODHUB_LENIENT=1" >> "$GITHUB_ENV"
+            echo "发现 upload/*.zip，走宽松元数据校验（author/summary 可空）"
+          fi
+          mkdir -p tools
+          cp "$GITHUB_WORKSPACE/base/tools/upload_ingest.py" tools/
+          python tools/upload_ingest.py
+          echo "--- mods_src ---"
+          ls -1 mods_src 2>/dev/null || true
+
       - name: 校验 mods_src
-        run: python base/tools/check_submission.py head/mods_src
+        run: |
+          ARGS=""
+          if [ "$MODHUB_LENIENT" = "1" ]; then ARGS="--lenient-meta"; fi
+          python "$GITHUB_WORKSPACE/base/tools/check_submission.py" "$GITHUB_WORKSPACE/head/mods_src" $ARGS
 
       - name: 试打包（只验证能打出包，不提交）
         run: |

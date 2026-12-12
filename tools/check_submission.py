@@ -2,10 +2,13 @@
 """投稿校验：扫描 mods_src/ 下每个模组目录，检查能不能上架。
 
 用法：
-    python tools/check_submission.py [mods_src 目录]
+    python tools/check_submission.py [mods_src 目录] [--lenient-meta]
 
 CI 里由 .github/workflows/pr-check.yml 调用，校验失败直接挡掉 PR。
 只读文件，不改任何东西。
+
+--lenient-meta：宽松模式。PR 是通过 upload/*.zip 拖上来的（元数据靠文件名推断）时，
+                 author / summary 缺失只提示不报错，其余检查一样严。
 
 体积规则：
     > 5 MB 不再报错，改为提示“这个包会自动走 Release 分发”；
@@ -48,6 +51,9 @@ SOFT_BYTES = 5 * 1024 * 1024
 HARD_BYTES = 2 * 1024 * 1024 * 1024
 MAX_FILES = 2000
 REQUIRED = ["id", "name", "version", "author", "summary"]
+LENIENT_KEYS = ("author", "summary")
+
+LENIENT_META = False
 
 
 class Report:
@@ -84,8 +90,13 @@ def check_manifest(mod_dir, rep):
         return None
 
     for key in REQUIRED:
-        if not str(man.get(key, "")).strip():
-            rep.error(man_path.as_posix(), "缺必填字段 %s" % key)
+        if str(man.get(key, "")).strip():
+            continue
+        if LENIENT_META and key in LENIENT_KEYS:
+            rep.warn(man_path.as_posix(),
+                     "缺 %s（拖拽上传允许先空着，合并后请补上）" % key)
+            continue
+        rep.error(man_path.as_posix(), "缺必填字段 %s" % key)
 
     mod_id = str(man.get("id", "")).strip()
     if mod_id and not ID_OK.match(mod_id):
@@ -167,7 +178,12 @@ def scan_code(mod_dir, rep):
 
 
 def main(argv):
-    root = Path(argv[1]) if len(argv) > 1 else Path("mods_src")
+    global LENIENT_META
+    LENIENT_META = "--lenient-meta" in argv
+    plain = [a for a in argv[1:] if not a.startswith("--")]
+    root = Path(plain[0]) if plain else Path("mods_src")
+    if LENIENT_META:
+        print("[info] 宽松模式：author / summary 可为空")
     if not root.is_dir():
         print("没有 %s 目录，跳过" % root)
         return 0
