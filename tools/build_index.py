@@ -20,6 +20,10 @@
     blocklist.json 里的 id 会被跳过打包，并从 index.json 中剔除；
     同时在 index.json 写一个 blocked 数组，让客户端能区分“被下架”和“查无此模组”。
 
+剪枝：
+    索引里某个版本指向的包已经不在 packs/（且不是 Release 资产），就把该版本从索引删掉；
+    一个模组的版本全没了，整条记录删掉。否则客户端会拿到 404 死链。
+
 只用标准库，CI 上直接 `python tools/build_index.py`。
 """
 
@@ -159,6 +163,44 @@ def load_index():
     return {"schema": 1, "updated": "", "game_channel": DEFAULT_CHANNEL, "mods": []}
 
 
+def prune_dead(index):
+    """删掉指向不存在的包的版本，返回 (是否有改动, 被整条删掉的模组数)。"""
+    touched = False
+    dropped_mods = 0
+    kept = []
+    for m in index["mods"]:
+        if not isinstance(m, dict):
+            continue
+        mid = str(m.get("id", ""))
+        versions = [v for v in (m.get("versions") or []) if isinstance(v, dict)]
+        if not versions:
+            kept.append(m)
+            continue
+        alive = []
+        for v in versions:
+            ver = str(v.get("v", ""))
+            url = str(v.get("url", ""))
+            name = "%s-%s.zip" % (mid, ver)
+            if "releases/download/" in url:
+                alive.append(v)  # Release 资产不在仓库里，不当死链看
+                continue
+            if (PACKS / name).is_file() or (PACKS / (name + ".b64")).is_file():
+                alive.append(v)
+            else:
+                log("[prune] %s %s 的包已不在 packs/，从索引删除该版本" % (mid, ver))
+                touched = True
+        if not alive:
+            log("[prune] %s 已无可用版本，整条从索引移除" % mid)
+            dropped_mods += 1
+            touched = True
+            continue
+        m["versions"] = alive
+        m["latest"] = str(alive[-1].get("v"))
+        kept.append(m)
+    index["mods"] = kept
+    return touched, dropped_mods
+
+
 def main():
     blocked = load_blocked()
     index = load_index()
@@ -241,6 +283,10 @@ def main():
     removed = before - len(index["mods"])
     if removed:
         log("[block] 从索引里剔除 %d 个被下架的模组" % removed)
+        changed = True
+
+    pruned, _dropped = prune_dead(index)
+    if pruned:
         changed = True
 
     # 黑名单本身变了也要重写（哪怕那个 id 早就不在索引里）
