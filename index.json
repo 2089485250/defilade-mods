@@ -1,6 +1,6 @@
 {
 	"schema": 1,
-	"updated": "2026-12-12T14:02:51Z",
+	"updated": "2026-12-12T14:21:16Z",
 	"game_channel": "demo-0.1.212",
 	"mods": [
 		{
@@ -30,7 +30,7 @@
 				},
 				{
 					"v": "1.2.0",
-					"url": "https://fastly.jsdelivr.net/gh/2089485250/defilade-mods@registry/packs/hello_mod-1.2.0.zip",
+					"url": "https://github.com/2089485250/defilade-mods/releases/download/mod-hello_mod-1.2.0/hello_mod-1.2.0.zip",
 					"size": 787,
 					"sha256": "23ff91318c59df98156c1b2cffe00e2bc4b1051c88a2c1bce375b07c9a92a0f4"
 				}
