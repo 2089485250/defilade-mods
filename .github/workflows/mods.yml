@@ -8,6 +8,11 @@ on:
       - "tools/build_index.py"
       - ".github/workflows/mods.yml"
   workflow_dispatch:
+    inputs:
+      js_max:
+        description: "临时覆盖 jsDelivr 单包阈值（字节）；留空用默认 20 MB"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -31,6 +36,7 @@ jobs:
       - name: Build packs and index
         env:
           MODHUB_CHANNEL: demo-0.1.212
+          MODHUB_JS_MAX: ${{ inputs.js_max }}
         run: python tools/build_index.py
 
       - name: Upload big packs to Release

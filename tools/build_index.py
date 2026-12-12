@@ -14,6 +14,7 @@
 分发阈值：
     单包 ≤ MODHUB_JS_MAX（默认 20 MB）走 packs/ + jsDelivr；
     超过就落到 dist/，索引里的 url 直接指向 Release asset。
+    环境变量留空或非法时一律回退到 20 MB。
 
 黑名单：
     blocklist.json 里的 id 会被跳过打包，并从 index.json 中剔除；
@@ -41,10 +42,24 @@ RELEASE_ASSETS = ROOT / "release_assets.json"
 REPO = os.environ.get("GITHUB_REPOSITORY", "2089485250/defilade-mods")
 CDN = "https://fastly.jsdelivr.net/gh/" + REPO + "@registry/packs/"
 RELEASE_BASE = "https://github.com/" + REPO + "/releases/download/"
-JS_MAX = int(os.environ.get("MODHUB_JS_MAX", str(20 * 1024 * 1024)))
 DEFAULT_CHANNEL = os.environ.get("MODHUB_CHANNEL", "demo-0.1.212")
 FIXED_TIME = (2020, 1, 1, 0, 0, 0)
 SKIP_SUFFIX = (".uid",)
+
+
+def env_int(name, default):
+    raw = str(os.environ.get(name, "") or "").strip()
+    if not raw:
+        return default
+    try:
+        v = int(raw)
+    except ValueError:
+        log("[warn] %s=%r 不是整数，按默认 %d 算" % (name, raw, default))
+        return default
+    return v if v > 0 else default
+
+
+JS_MAX = env_int("MODHUB_JS_MAX", 20 * 1024 * 1024)
 
 
 def log(msg):
