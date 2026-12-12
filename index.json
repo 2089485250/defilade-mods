@@ -1,6 +1,6 @@
 {
 	"schema": 1,
-	"updated": "2026-12-12T15:11:15Z",
+	"updated": "2026-12-12T15:13:16Z",
 	"game_channel": "demo-0.1.212",
 	"mods": [
 		{
@@ -35,24 +35,6 @@
 					"sha256": "23ff91318c59df98156c1b2cffe00e2bc4b1051c88a2c1bce375b07c9a92a0f4"
 				}
 			]
-		},
-		{
-			"id": "upload_test",
-			"versions": [
-				{
-					"v": "1.0.0",
-					"url": "https://fastly.jsdelivr.net/gh/2089485250/defilade-mods@registry/packs/upload_test-1.0.0.zip",
-					"size": 682,
-					"sha256": "cddf3ec35985a25fcfaa8ad685e270e0355157687defb9c660ceb4f305ca5c51"
-				}
-			],
-			"name": "拖拽上传测试",
-			"author": "2089485250",
-			"summary": "验证 upload 目录自动上架，测完即删",
-			"tags": [
-				"测试"
-			],
-			"latest": "1.0.0"
 		}
 	]
 }
