@@ -1,0 +1,79 @@
+name: report-check
+
+on:
+  issues:
+    types: [opened, edited, labeled]
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  triage:
+    if: contains(github.event.issue.labels.*.name, 'report') && github.event.issue.state == 'open'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: registry
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 解析举报内容
+        id: parse
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: python tools/handle_report.py
+
+      - name: 标记与回复
+        uses: actions/github-script@v7
+        env:
+          MOD_ID: ${{ steps.parse.outputs.mod_id }}
+          FOUND: ${{ steps.parse.outputs.found }}
+          LATEST: ${{ steps.parse.outputs.latest }}
+          KIND: ${{ steps.parse.outputs.kind }}
+          HAS_EVIDENCE: ${{ steps.parse.outputs.evidence }}
+        with:
+          script: |
+            const id = process.env.MOD_ID || '';
+            const found = process.env.FOUND === 'true';
+            const latest = process.env.LATEST || '';
+            const kind = process.env.KIND || '';
+            const evidence = process.env.HAS_EVIDENCE === 'true';
+            const n = context.issue.number;
+
+            let body;
+            if (!id) {
+              body = [
+                '没从正文里认出模组 id。',
+                '',
+                '请按表单填写「模组 id」那一栏（只要 id 本身，例如 `hello_mod`），改完我会重新核对。'
+              ].join('\n');
+              await github.rest.issues.addLabels({ ...context.repo, issue_number: n, labels: ['needs-info'] });
+            } else if (!found) {
+              body = [
+                '`' + id + '` 不在当前索引里，可能是已经下架、改名，或者 id 写错了。',
+                '',
+                '如果这个模组确实曾经上架过，请回帖说明它大概什么时候还能看到，我再查历史。'
+              ].join('\n');
+              await github.rest.issues.addLabels({ ...context.repo, issue_number: n, labels: ['need-context'] });
+            } else {
+              body = [
+                '已收到举报：`' + id + '`（latest ' + latest + '）',
+                '',
+                '- 类型：' + (kind || '未填'),
+                '- 证据：' + (evidence ? '有说明' : '**没有实质说明**，请补充'),
+                '',
+                '索引里的版本会先标记为待复核。核实期间：',
+                '1. 我不会自动下架 —— 举报刷多了就下架，这机制就废了。',
+                '2. 涉及「恶意代码 / 冒名」的，我直接看包里的 main.gd 等脚本，通常当天给结论。',
+                '3. 确认违规后，索引里会移除该模组（已装的玩家不受影响，可自行卸载）。',
+                '',
+                '补充信息直接回帖就行。'
+              ].join('\n');
+              await github.rest.issues.addLabels({ ...context.repo, issue_number: n, labels: ['triaged'] });
+            }
+
+            await github.rest.issues.createComment({ ...context.repo, issue_number: n, body });
