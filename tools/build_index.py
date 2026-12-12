@@ -10,7 +10,8 @@
     index.json                        合并历史版本后重写；latest 取版本号最大的那个
 
 黑名单：
-    blocklist.json 里的 id 会被跳过打包，并从 index.json 中剔除（已装玩家不受影响）。
+    blocklist.json 里的 id 会被跳过打包，并从 index.json 中剔除；
+    同时在 index.json 写一个 blocked 数组，让客户端能区分“被下架”和“查无此模组”。
 
 只用标准库，CI 上直接 `python tools/build_index.py`。
 """
@@ -190,6 +191,11 @@ def main():
         log("[block] 从索引里剔除 %d 个被下架的模组" % removed)
         changed = True
 
+    # 黑名单本身变了也要重写（哪怕那个 id 早就不在索引里）
+    old_blocked = sorted(str(x) for x in index.get("blocked", []) if isinstance(x, str))
+    if old_blocked != sorted(blocked.keys()):
+        changed = True
+
     if not changed:
         log("没有新版本，index.json 保持原样")
         return 0
@@ -197,6 +203,11 @@ def main():
     index["schema"] = 1
     if DEFAULT_CHANNEL:
         index["game_channel"] = DEFAULT_CHANNEL
+    # 告诉客户端哪些是被下架的，而不是“查无此模组”
+    if blocked:
+        index["blocked"] = sorted(blocked.keys())
+    else:
+        index.pop("blocked", None)
     index["updated"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     index["mods"].sort(key=lambda m: str(m.get("id", "")))
 
