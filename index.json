@@ -1,0 +1,31 @@
+{
+	"schema": 1,
+	"updated": "2026-12-12T00:00:00Z",
+	"game_channel": "demo-0.1.212",
+	"mods": [
+		{
+			"id": "hello_mod",
+			"name": "Hello 模组",
+			"summary": "最小示例：加载时打印一行日志，用来验证订阅、下载、校验、安装、加载整条链路。",
+			"author": "沐秋",
+			"tags": ["演示", "测试"],
+			"latest": "1.1.0",
+			"versions": [
+				{
+					"v": "1.0.0",
+					"url": "https://raw.githubusercontent.com/2089485250/defilade-mods/registry/packs/hello_mod-1.0.0.zip.b64",
+					"encoding": "base64",
+					"size": 519,
+					"sha256": "57bae2109730502512d92f86cb5e1e9bdd10cf7994ae18f8357c7dd43e91fd51"
+				},
+				{
+					"v": "1.1.0",
+					"url": "https://raw.githubusercontent.com/2089485250/defilade-mods/registry/packs/hello_mod-1.1.0.zip.b64",
+					"encoding": "base64",
+					"size": 476,
+					"sha256": "dac42a0da29aa819ac64f0a423a74313ce9b62a19bd1226fa3dfb1d05ae147e0"
+				}
+			]
+		}
+	]
+}
