@@ -33,6 +33,28 @@ jobs:
           MODHUB_CHANNEL: demo-0.1.212
         run: python tools/build_index.py
 
+      - name: Upload big packs to Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ ! -s release_assets.json ]; then
+            echo "no release manifest"
+            exit 0
+          fi
+          count=$(python -c "import json;print(len(json.load(open('release_assets.json'))))")
+          if [ "$count" = "0" ]; then
+            echo "no big pack this time"
+            exit 0
+          fi
+          python -c "import json;[print(a['tag'], a['path'], a['name']) for a in json.load(open('release_assets.json'))]" > /tmp/assets.txt
+          while read -r tag path name; do
+            if ! gh release view "$tag" >/dev/null 2>&1; then
+              gh release create "$tag" --title "$tag" --notes "模组包：$name（超过 jsDelivr 单文件上限，走 Release 分发）" --latest=false
+            fi
+            gh release upload "$tag" "$path" --clobber
+            echo "uploaded $name -> $tag"
+          done < /tmp/assets.txt
+
       - name: Commit
         run: |
           git config user.name "modhub-bot"
