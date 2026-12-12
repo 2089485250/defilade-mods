@@ -6,7 +6,7 @@
 
 1. 打开 https://github.com/2089485250/defilade-mods/upload/registry/upload
 2. 把模组 zip 拖进去，提交
-3. 等 1 分钟。Actions 会自动解包、打包、更新索引，然后把这个 zip 删掉
+3. 等一分钟。Actions 会自动解包、打包、更新索引，然后把这个 zip 删掉
 
 不用改目录结构，不用写 manifest，不用懂分支。
 
@@ -32,3 +32,7 @@ zip 外面套一层同名文件夹也没关系，会自动剥掉。
 ## 想改名字和简介
 
 上传之后去 `mods_src/<id>/manifest.json` 改，改完提交即可，索引会自动重建。
+
+## 想下架
+
+把 `mods_src/<id>/` 里的文件删掉并提交，下次构建就不会再列它。要阻止它被重新上传，再把它加进根目录的 `blocklist.json`。
