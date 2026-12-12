@@ -9,6 +9,7 @@ zip 的要求很宽松：
     - 没有就按文件名 `<id>-<版本>.zip` 推断，并补一份最小 manifest
     - zip 外面多套了一层同名文件夹会自动剥掉
     - 同一个 id 再上传视为整包替换（旧文件会被清掉，避免上一版残留）
+    - zip 里如果带着旧包解出来的 filelist.json，会被丢掉（那是打包产物，不是源码）
 
 只管解包，打包与索引仍由 tools/build_index.py 负责。
 """
@@ -25,6 +26,9 @@ UPLOAD = ROOT / "upload"
 BLOCK = ROOT / "blocklist.json"
 
 ID_RE = re.compile(r"^[a-z][a-z0-9_]{1,39}$")
+# 打包时自动生成的文件。源码目录里出现它，会让包里出现两个同名条目，
+# 客户端读到旧的那个会对 manifest.json 报校验不过。
+SKIP_NAMES = {"filelist.json"}
 
 
 def log(msg):
@@ -132,12 +136,17 @@ def ingest_one(zpath, blocked):
 
     wrote = 0
     gd_files = []
+    dropped = 0
     for name in names:
         if not name.startswith(prefix):
             continue
         rel = name[len(prefix):]
         if not rel or not safe_member(rel):
             log("[warn] %s 跳过可疑条目 %r" % (zpath.name, name))
+            continue
+        if Path(rel).name in SKIP_NAMES:
+            log("[note] %s 丢掉产物文件 %s（打包时会重新生成）" % (zpath.name, rel))
+            dropped += 1
             continue
         target = dest / rel
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -172,7 +181,8 @@ def ingest_one(zpath, blocked):
         log("[note] %s 没带 manifest.json，已按文件名补一份（author/summary 为空，之后可编辑）" % mod_id)
 
     zpath.unlink()
-    log("[upload] %s -> mods_src/%s（%d 个文件，版本 %s）" % (zpath.name, mod_id, wrote, ver))
+    log("[upload] %s -> mods_src/%s（%d 个文件，丢弃产物 %d 个，版本 %s）"
+        % (zpath.name, mod_id, wrote, dropped, ver))
     return True
 
 
