@@ -1,12 +1,29 @@
 # 投稿指南
 
-不用实名，GitHub 账号就是身份。投稿分两步：**开 Issue 登记** → **提 PR 放源码**。CI 会替你算出包和哈希，合并之后玩家就能在游戏里看到。
+不用实名，GitHub 账号就是身份。
 
-## 1. 开 Issue 登记
+## 懒人通道：把 zip 拖进 `upload/`
+
+不想碰目录结构、不想写 manifest、不想学 PR 的，只用三步：
+
+1. 打开 <https://github.com/2089485250/defilade-mods/upload/registry/upload>
+2. 把模组 zip 拖进去，点 Commit
+3. 等一分钟。CI 会自己解包到 `mods_src/<id>/`、打包、更新索引，然后把你传的 zip 删掉
+
+zip 里有没有 `manifest.json` 都行：没有就按文件名 `<id>-<版本>.zip` 推断（例如 `hello_mod-1.2.0.zip`）。
+详细规则见 [`upload/README.md`](upload/README.md)。
+
+想要完整的审核和留档（推荐公开模组走这条），继续往下看。
+
+## 正式流程：开 Issue 登记 → 提 PR 放源码
+
+CI 会替你算出包和哈希，合并之后玩家就能在游戏里看到。
+
+### 1. 开 Issue 登记
 
 用仓库的「投稿一个模组」表单（Issues → New issue）。填 id、名称、版本、一句话说明、标签。这一步只是登记和留档，真正的内容在 PR 里。
 
-## 2. 提 PR
+### 2. 提 PR
 
 ```text
 mods_src/
@@ -74,7 +91,7 @@ func _ready() -> void:
 
 脚本值要在 `_ready()` 之后用：loader 在 `new()` 之后、加进场景树之前注入 `api`，所以 `_init()` 里拿不到。
 
-## 3. CI 会检查什么
+### 3. CI 会检查什么
 
 PR 一开，`.github/workflows/pr-check.yml` 就跑 `tools/check_submission.py`：
 
@@ -97,19 +114,21 @@ PR 一开，`.github/workflows/pr-check.yml` 就跑 `tools/check_submission.py`�
 python tools/check_submission.py mods_src
 ```
 
-## 4. 合并之后
+### 4. 合并之后
 
 CI 自动做的事：打包成 `packs/<id>-<version>.zip`（固定时间戳，同一份源码永远同一个哈希）→ 算 sha256 → 追加进 `index.json`（旧版本保留，玩家可回退）→ 提交 → 刷新 jsDelivr 缓存。玩家下次刷新索引就能看到。
 
-## 5. 发新版本
+### 5. 发新版本
 
 改 `mods_src/<id>/manifest.json` 的 `version`，改代码，再提一个 PR。不要复用旧版本号 —— 同一个版本号重复提交会覆盖旧包，已经装了那个版本的人不会看到更新。
 
-## 6. 大包怎么办
+### 6. 大包怎么办
 
-单个模组超过 5 MB 就别走这条链路了：开 Issue 说明，走 Release 上传 zip，索引里手动加 `url`。jsDelivr 对超过 20 MB 的文件也会拒绝。
+不用你操心：CI 会把超过 `MODHUB_JS_MAX`（默认 20 MB）的包落到 `dist/`，自动建 Release 并上传，索引里的 `url` 直接指 Release asset。
 
-## 7. 举报与下架
+但网页拖拽上传单文件限 25 MB，超过就只能走 PR 放源码（源码本身很小，打包后的包才大）。
+
+### 7. 举报与下架
 
 用「举报模组」表单（Issues → New issue），填模组 id、问题类型、复现步骤。提交后机器人会立刻核对：
 
@@ -127,7 +146,9 @@ CI 自动做的事：打包成 `packs/<id>-<version>.zip`（固定时间戳，�
 
 下架后新玩家看不到、也装不上；**已经装在机器上的不动**，客户端会显示为已下架，玩家自己卸载。要恢复就再跑一次 takedown 并勾上「解封」。
 
-## 8. 会被下架的情况
+普通下架（自己不想发了）：把 `mods_src/<id>/` 删掉提交就行，索引会自动剪掉，不用跑工作流。
+
+### 8. 会被下架的情况
 
 - 用了高危 API，或偷偷联网上传玩家数据。
 - 打包了别人的作品没说清来源。
