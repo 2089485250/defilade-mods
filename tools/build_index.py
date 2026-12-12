@@ -6,8 +6,14 @@
     mods_src/<mod_id>/**              原样打进 zip 根目录（不含 .uid 之类的编辑器副产物）
 
 产物：
-    packs/<mod_id>-<version>.zip      确定性打包（固定时间戳、固定顺序），同一份源码永远同一个哈希
+    packs/<mod_id>-<version>.zip      小包，进 git，走 jsDelivr
+    dist/<mod_id>-<version>.zip       大包，不进 git，由 CI 传到 GitHub Release
     index.json                        合并历史版本后重写；latest 取版本号最大的那个
+    release_assets.json               本次需要上传 Release 的包清单（CI 读它）
+
+分发阈值：
+    单包 ≤ MODHUB_JS_MAX（默认 20 MB）走 packs/ + jsDelivr；
+    超过就落到 dist/，索引里的 url 直接指向 Release asset。
 
 黑名单：
     blocklist.json 里的 id 会被跳过打包，并从 index.json 中剔除；
@@ -28,10 +34,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "mods_src"
 PACKS = ROOT / "packs"
+DIST = ROOT / "dist"
 INDEX = ROOT / "index.json"
 BLOCK = ROOT / "blocklist.json"
+RELEASE_ASSETS = ROOT / "release_assets.json"
 REPO = os.environ.get("GITHUB_REPOSITORY", "2089485250/defilade-mods")
 CDN = "https://fastly.jsdelivr.net/gh/" + REPO + "@registry/packs/"
+RELEASE_BASE = "https://github.com/" + REPO + "/releases/download/"
+JS_MAX = int(os.environ.get("MODHUB_JS_MAX", str(20 * 1024 * 1024)))
 DEFAULT_CHANNEL = os.environ.get("MODHUB_CHANNEL", "demo-0.1.212")
 FIXED_TIME = (2020, 1, 1, 0, 0, 0)
 SKIP_SUFFIX = (".uid",)
@@ -91,8 +101,10 @@ def source_files(mod_dir):
 
 
 def build_pack(mod_id, version, files):
-    PACKS.mkdir(parents=True, exist_ok=True)
-    out = PACKS / ("%s-%s.zip" % (mod_id, version))
+    """返回 (路径, 文件数, 是否大包)。大包落在 dist/，小包搬回 packs/。"""
+    DIST.mkdir(parents=True, exist_ok=True)
+    name = "%s-%s.zip" % (mod_id, version)
+    out = DIST / name
 
     listing = {}
     for rel, path in files:
@@ -110,7 +122,14 @@ def build_pack(mod_id, version, files):
         info.external_attr = 0o644 << 16
         z.writestr(info, json.dumps(listing, ensure_ascii=False, indent=2, sort_keys=True))
     tmp.replace(out)
-    return out, len(files) + 1
+
+    size = out.stat().st_size
+    if size <= JS_MAX:
+        PACKS.mkdir(parents=True, exist_ok=True)
+        final = PACKS / name
+        out.replace(final)
+        return final, len(files) + 1, False
+    return out, len(files) + 1, True
 
 
 def load_index():
@@ -130,6 +149,7 @@ def main():
     index = load_index()
     by_id = {str(m.get("id", "")): m for m in index["mods"] if isinstance(m, dict)}
     changed = False
+    assets = []
 
     if SRC.is_dir():
         for mod_dir in sorted(p for p in SRC.iterdir() if p.is_dir()):
@@ -152,9 +172,26 @@ def main():
                 log("[warn] %s 没有可打包的文件，跳过" % mod_dir)
                 continue
 
-            zip_path, n = build_pack(mod_id, ver, files)
+            zip_path, n, big = build_pack(mod_id, ver, files)
             digest = sha256_bytes(zip_path.read_bytes())
             size = zip_path.stat().st_size
+            tag = "mod-%s-%s" % (mod_id, ver)
+
+            if big:
+                # 之前是小包的话，packs 里的同名副本要清掉，避免两份不一致
+                stale = PACKS / zip_path.name
+                if stale.is_file():
+                    stale.unlink()
+                    log("[clean] 移除 packs 里的同名旧包 %s" % stale.name)
+                url = RELEASE_BASE + tag + "/" + zip_path.name
+                assets.append({"id": mod_id, "v": ver, "tag": tag, "name": zip_path.name, "path": "dist/" + zip_path.name})
+                log("[big] %s %s -> %s，走 Release（%.1f MB）" % (mod_id, ver, tag, size / 1048576.0))
+            else:
+                url = CDN + zip_path.name
+                stale = DIST / zip_path.name
+                if stale.is_file():
+                    stale.unlink()
+                    log("[clean] 移除 dist 里的同名旧包 %s" % stale.name)
 
             entry = by_id.get(mod_id)
             if entry is None:
@@ -173,7 +210,7 @@ def main():
             versions = [v for v in versions if str(v.get("v", "")) != ver]
             versions.append({
                 "v": ver,
-                "url": CDN + zip_path.name,
+                "url": url,
                 "size": size,
                 "sha256": digest,
             })
@@ -195,6 +232,11 @@ def main():
     old_blocked = sorted(str(x) for x in index.get("blocked", []) if isinstance(x, str))
     if old_blocked != sorted(blocked.keys()):
         changed = True
+
+    # 大包清单总是重写：上次跑出来的不能残留到这次
+    RELEASE_ASSETS.write_text(json.dumps(assets, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8")
+    if assets:
+        log("[release] %d 个大包待上传：%s" % (len(assets), ", ".join(a["tag"] for a in assets)))
 
     if not changed:
         log("没有新版本，index.json 保持原样")
