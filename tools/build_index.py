@@ -24,6 +24,11 @@
     索引里某个版本指向的包已经不在 packs/（且不是 Release 资产），就把该版本从索引删掉；
     一个模组的版本全没了，整条记录删掉。否则客户端会拿到 404 死链。
 
+跳过项：
+    .uid 后缀与所有以 . 开头的路径；以及 filelist.json ——
+    它是本脚本写进包里的产物，如果源码目录里也有一份（比如从旧包解出来忘了删），
+    zip 里就会出现两个同名条目，客户端可能读到旧的那个，对 manifest.json 报校验失败。
+
 只用标准库，CI 上直接 `python tools/build_index.py`。
 """
 
@@ -49,6 +54,7 @@ RELEASE_BASE = "https://github.com/" + REPO + "/releases/download/"
 DEFAULT_CHANNEL = os.environ.get("MODHUB_CHANNEL", "demo-0.1.212")
 FIXED_TIME = (2020, 1, 1, 0, 0, 0)
 SKIP_SUFFIX = (".uid",)
+SKIP_NAMES = ("filelist.json",)
 
 
 def env_int(name, default):
@@ -112,6 +118,9 @@ def source_files(mod_dir):
             continue
         if f.suffix in SKIP_SUFFIX:
             continue
+        if f.name in SKIP_NAMES:
+            log("[skip] %s/%s 是打包产物，不当作源码" % (mod_dir.name, f.name))
+            continue
         rel = f.relative_to(mod_dir).as_posix()
         if any(part.startswith(".") for part in rel.split("/")):
             continue
@@ -121,6 +130,9 @@ def source_files(mod_dir):
 
 def build_pack(mod_id, version, files):
     """返回 (路径, 文件数, 是否大包)。大包落在 dist/，小包搬回 packs/。"""
+    # 双保险：目录里混进来的 filelist.json 不该进包，否则 zip 里会有两个同名条目。
+    files = [(rel, path) for rel, path in files
+             if rel not in SKIP_NAMES and path.name not in SKIP_NAMES]
     DIST.mkdir(parents=True, exist_ok=True)
     name = "%s-%s.zip" % (mod_id, version)
     out = DIST / name
