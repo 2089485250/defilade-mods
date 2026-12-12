@@ -1,0 +1,50 @@
+name: build-mods
+
+on:
+  push:
+    branches: [registry]
+    paths:
+      - "mods_src/**"
+      - "tools/build_index.py"
+      - ".github/workflows/mods.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-mods
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: registry
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build packs and index
+        env:
+          MODHUB_CHANNEL: demo-0.1.212
+        run: python tools/build_index.py
+
+      - name: Commit
+        run: |
+          git config user.name "modhub-bot"
+          git config user.email "modhub-bot@users.noreply.github.com"
+          git add packs index.json
+          if git diff --cached --quiet; then
+            echo "no change"
+            exit 0
+          fi
+          git commit -m "ci: rebuild packs and index"
+          git push
+
+      - name: Purge jsDelivr cache
+        run: |
+          curl -sSf "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@registry/index.json" > /dev/null || echo "purge skipped"
