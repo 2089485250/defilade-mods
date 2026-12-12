@@ -2,16 +2,28 @@
 
 不用实名，GitHub 账号就是身份。
 
-## 懒人通道：把 zip 拖进 `upload/`
+## 懒人通道：把 zip 拖进去就行
 
-不想碰目录结构、不想写 manifest、不想学 PR 的，只用三步：
+不想碰目录结构、不想手写 manifest 的走这条。**不用写 `manifest.json`**：没有就按文件名 `<id>-<版本>.zip` 推断（例如 `hello_mod-1.2.0.zip`）。详细规则见 [`upload/README.md`](upload/README.md)。
+
+按你的身份选一种：
+
+**A. 你有仓库写权限（维护者本人）**
 
 1. 打开 <https://github.com/2089485250/defilade-mods/upload/registry/upload>
 2. 把模组 zip 拖进去，点 Commit
 3. 等一分钟。CI 会自己解包到 `mods_src/<id>/`、打包、更新索引，然后把你传的 zip 删掉
 
-zip 里有没有 `manifest.json` 都行：没有就按文件名 `<id>-<版本>.zip` 推断（例如 `hello_mod-1.2.0.zip`）。
-详细规则见 [`upload/README.md`](upload/README.md)。
+**B. 你是普通玩家（没有写权限）**
+
+1. 点仓库右上角 **Fork**，fork 到自己账号下
+2. 在你 fork 的 `upload/` 目录里拖 zip（`…/<你的用户名>/defilade-mods/upload/registry/upload`）
+3. 提交时**勾选 “Create a new branch for this commit and start a pull request”**，然后点 Propose changes
+4. 打开 Pull request，等 `pr-check` 变绿（约几秒），由维护者合并
+
+两者差别：A 提交即进库、立刻触发打包；B 只做校验（PR 阶段 `author`/`summary` 可以留空，只会记 warning），**合并之后**才真正打包进索引。
+
+安全规则两边一样：id 命名、版本号、`entry` 存在、文件数、高危 API 全是硬拦，放宽的只有“自我介绍”这类字段。
 
 想要完整的审核和留档（推荐公开模组走这条），继续往下看。
 
